@@ -4,6 +4,12 @@ const client = sb();
 const gate = document.getElementById('gate');
 const app = document.getElementById('app');
 const loginForm = document.getElementById('loginForm');
+const fullNameInput = document.getElementById('fullName');
+const nameLabel = document.getElementById('nameLabel');
+const loginModeButton = document.getElementById('loginMode');
+const signupModeButton = document.getElementById('signupMode');
+const authSubmit = document.getElementById('authSubmit');
+let authMode = 'login';
 const gateMessage = document.getElementById('gateMessage');
 const searchForm = document.getElementById('searchForm');
 const searchInput = document.getElementById('panelPn');
@@ -13,6 +19,21 @@ const results = document.getElementById('results');
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[ch]));
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const signup = mode === 'signup';
+  fullNameInput.hidden = !signup;
+  nameLabel.hidden = !signup;
+  fullNameInput.required = signup;
+  authSubmit.textContent = signup ? 'Создать аккаунт' : 'Войти';
+  loginModeButton.classList.toggle('selected', !signup);
+  signupModeButton.classList.toggle('selected', signup);
+  gateMessage.textContent = '';
+}
+
+loginModeButton.addEventListener('click', () => setAuthMode('login'));
+signupModeButton.addEventListener('click', () => setAuthMode('signup'));
 
 function showGate(message = '') {
   gate.hidden = false;
@@ -57,6 +78,25 @@ loginForm.addEventListener('submit', async (event) => {
   try {
     const email = document.getElementById('email').value.trim().toLowerCase();
     const password = document.getElementById('password').value;
+    if (authMode === 'signup') {
+      const fullName = fullNameInput.value.trim();
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName } }
+      });
+      document.getElementById('password').value = '';
+      if (error) {
+        gateMessage.textContent = 'Не удалось создать аккаунт. Проверьте данные и попробуйте снова.';
+        return;
+      }
+      if (data.session) {
+        await showApp(data.session);
+      } else {
+        gateMessage.textContent = 'Аккаунт создан. Заявка отправлена администратору. После одобрения войдите с этим email и паролем.';
+      }
+      return;
+    }
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     document.getElementById('password').value = '';
     if (error) {
