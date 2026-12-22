@@ -9,16 +9,109 @@ const nameLabel = document.getElementById('nameLabel');
 const loginModeButton = document.getElementById('loginMode');
 const signupModeButton = document.getElementById('signupMode');
 const authSubmit = document.getElementById('authSubmit');
-let authMode = 'login';
 const gateMessage = document.getElementById('gateMessage');
 const searchForm = document.getElementById('searchForm');
 const searchInput = document.getElementById('panelPn');
 const searchMessage = document.getElementById('searchMessage');
 const results = document.getElementById('results');
+let authMode = 'login';
+let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
+
+const text = {
+  uk: {
+    title: 'Пошук деталей',
+    loginHint: 'Увійдіть за схваленим обліковим записом LCDR HUB.',
+    login: 'Вхід',
+    register: 'Реєстрація',
+    name: 'Ім’я',
+    email: 'Електронна пошта',
+    password: 'Пароль',
+    createAccount: 'Створити обліковий запис',
+    logout: 'Вийти',
+    searchPlaceholder: 'Введіть або відскануйте Panel_pn',
+    find: 'Знайти',
+    checkingAccess: 'Перевіряємо доступ…',
+    accessCheckError: 'Не вдалося перевірити доступ. Спробуйте увійти ще раз.',
+    rejected: 'Запит на доступ відхилено.',
+    pending: 'Доступ буде відкрито після схвалення адміністратора.',
+    signupError: 'Не вдалося створити обліковий запис. Перевірте дані й спробуйте ще раз.',
+    signupSuccess: 'Обліковий запис створено. Запит надіслано адміністратору. Після схвалення увійдіть із цією поштою та паролем.',
+    loginError: 'Не вдалося увійти. Перевірте пошту й пароль.',
+    networkError: 'Немає зв’язку зі службою входу. Перевірте інтернет і спробуйте ще раз.',
+    sessionError: 'Не вдалося перевірити сеанс. Оновіть сторінку.',
+    enterPanel: 'Введіть Panel_pn.',
+    searching: 'Шукаємо…',
+    notFound: 'Збігів не знайдено.',
+    found: 'Знайдено записів:',
+    searchError: 'Помилка пошуку. Спробуйте ще раз.',
+    date: 'Дата',
+    location: 'Локація',
+    pn: 'PN',
+    description: 'Опис'
+  },
+  pl: {
+    title: 'Wyszukiwanie części',
+    loginHint: 'Zaloguj się zatwierdzonym kontem LCDR HUB.',
+    login: 'Logowanie',
+    register: 'Rejestracja',
+    name: 'Imię',
+    email: 'Adres e-mail',
+    password: 'Hasło',
+    createAccount: 'Utwórz konto',
+    logout: 'Wyloguj',
+    searchPlaceholder: 'Wpisz lub zeskanuj Panel_pn',
+    find: 'Szukaj',
+    checkingAccess: 'Sprawdzamy dostęp…',
+    accessCheckError: 'Nie udało się sprawdzić dostępu. Zaloguj się ponownie.',
+    rejected: 'Prośba o dostęp została odrzucona.',
+    pending: 'Dostęp zostanie przyznany po zatwierdzeniu przez administratora.',
+    signupError: 'Nie udało się utworzyć konta. Sprawdź dane i spróbuj ponownie.',
+    signupSuccess: 'Konto utworzone. Prośba została wysłana do administratora. Po zatwierdzeniu zaloguj się tym adresem e-mail i hasłem.',
+    loginError: 'Nie udało się zalogować. Sprawdź adres e-mail i hasło.',
+    networkError: 'Brak połączenia z usługą logowania. Sprawdź internet i spróbuj ponownie.',
+    sessionError: 'Nie udało się sprawdzić sesji. Odśwież stronę.',
+    enterPanel: 'Wpisz Panel_pn.',
+    searching: 'Szukamy…',
+    notFound: 'Nie znaleziono pasujących wyników.',
+    found: 'Znalezione wpisy:',
+    searchError: 'Błąd wyszukiwania. Spróbuj ponownie.',
+    date: 'Data',
+    location: 'Lokalizacja',
+    pn: 'PN',
+    description: 'Opis'
+  }
+};
+
+const t = () => text[language];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[ch]));
+
+function applyLanguage(nextLanguage) {
+  language = nextLanguage === 'pl' ? 'pl' : 'uk';
+  localStorage.setItem('lcdr-search-language', language);
+  document.documentElement.lang = language;
+  document.title = t().title + ' · LCDR HUB';
+  document.querySelectorAll('[data-i18n]').forEach((element) => {
+    const key = element.dataset.i18n;
+    if (t()[key]) element.textContent = t()[key];
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
+    const key = element.dataset.i18nPlaceholder;
+    if (t()[key]) element.placeholder = t()[key];
+  });
+  document.getElementById('langUk').classList.toggle('selected', language === 'uk');
+  document.getElementById('langPl').classList.toggle('selected', language === 'pl');
+  document.getElementById('langUk').setAttribute('aria-pressed', String(language === 'uk'));
+  document.getElementById('langPl').setAttribute('aria-pressed', String(language === 'pl'));
+  authSubmit.textContent = authMode === 'signup' ? t().createAccount : t().login;
+  gateMessage.textContent = '';
+  searchMessage.textContent = '';
+}
+
+document.getElementById('langUk').addEventListener('click', () => applyLanguage('uk'));
+document.getElementById('langPl').addEventListener('click', () => applyLanguage('pl'));
 
 function setAuthMode(mode) {
   authMode = mode;
@@ -26,7 +119,7 @@ function setAuthMode(mode) {
   fullNameInput.hidden = !signup;
   nameLabel.hidden = !signup;
   fullNameInput.required = signup;
-  authSubmit.textContent = signup ? 'Создать аккаунт' : 'Войти';
+  authSubmit.textContent = signup ? t().createAccount : t().login;
   loginModeButton.classList.toggle('selected', !signup);
   signupModeButton.classList.toggle('selected', signup);
   gateMessage.textContent = '';
@@ -46,7 +139,7 @@ async function showApp(session) {
     showGate();
     return;
   }
-  gateMessage.textContent = 'Проверяем доступ…';
+  gateMessage.textContent = t().checkingAccess;
   const email = String(session.user?.email || '').trim().toLowerCase();
   const { data, error } = await client.from('app_access')
     .select('enabled,status')
@@ -54,14 +147,12 @@ async function showApp(session) {
     .maybeSingle();
   if (error) {
     await client.auth.signOut();
-    showGate('Не удалось проверить доступ. Попробуйте войти ещё раз.');
+    showGate(t().accessCheckError);
     return;
   }
   if (!data?.enabled || data.status !== 'approved') {
     await client.auth.signOut();
-    showGate(data?.status === 'rejected'
-      ? 'Заявка на доступ отклонена.'
-      : 'Доступ появится после одобрения администратора.');
+    showGate(data?.status === 'rejected' ? t().rejected : t().pending);
     return;
   }
   gate.hidden = true;
@@ -72,7 +163,7 @@ async function showApp(session) {
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const button = loginForm.querySelector('button[type="submit"]');
+  const button = authSubmit;
   button.disabled = true;
   gateMessage.textContent = '';
   try {
@@ -87,25 +178,25 @@ loginForm.addEventListener('submit', async (event) => {
       });
       document.getElementById('password').value = '';
       if (error) {
-        gateMessage.textContent = 'Не удалось создать аккаунт. Проверьте данные и попробуйте снова.';
+        gateMessage.textContent = t().signupError;
         return;
       }
       if (data.session) {
         await showApp(data.session);
       } else {
-        gateMessage.textContent = 'Аккаунт создан. Заявка отправлена администратору. После одобрения войдите с этим email и паролем.';
+        gateMessage.textContent = t().signupSuccess;
       }
       return;
     }
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     document.getElementById('password').value = '';
     if (error) {
-      gateMessage.textContent = 'Не удалось войти. Проверьте email и пароль.';
+      gateMessage.textContent = t().loginError;
       return;
     }
     await showApp(data.session);
   } catch {
-    gateMessage.textContent = 'Нет связи с сервисом входа. Проверьте интернет и попробуйте снова.';
+    gateMessage.textContent = t().networkError;
   } finally {
     button.disabled = false;
   }
@@ -121,13 +212,13 @@ searchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const panelPn = searchInput.value.trim().toUpperCase();
   if (!panelPn) {
-    searchMessage.textContent = 'Введите Panel_pn.';
+    searchMessage.textContent = t().enterPanel;
     results.replaceChildren();
     return;
   }
   const button = searchForm.querySelector('button[type="submit"]');
   button.disabled = true;
-  searchMessage.textContent = 'Ищем…';
+  searchMessage.textContent = t().searching;
   results.replaceChildren();
   try {
     const { data, error } = await client.from('pn_base')
@@ -137,24 +228,27 @@ searchForm.addEventListener('submit', async (event) => {
       .order('id', { ascending: false });
     if (error) throw error;
     if (!data?.length) {
-      searchMessage.textContent = 'Совпадений не найдено.';
+      searchMessage.textContent = t().notFound;
       return;
     }
-    searchMessage.textContent = 'Найдено записей: ' + data.length;
+    searchMessage.textContent = t().found + ' ' + data.length;
+    const dateLocale = language === 'uk' ? 'uk-UA' : 'pl-PL';
     results.innerHTML = data.map((row) => {
-      const date = row.data ? row.data.split('-').reverse().join('.') : '—';
+      const date = row.data
+        ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
+        : '—';
       return `<article class="result-card">
         <h2>${esc(row.panel_pn || panelPn)}</h2>
         <dl>
-          <div><dt>Дата</dt><dd>${esc(date)}</dd></div>
-          <div><dt>Локация</dt><dd>${esc(row.location || '—')}</dd></div>
-          <div><dt>PN</dt><dd>${esc(row.pn || '—')}</dd></div>
-          <div><dt>Описание</dt><dd>${esc(row.info || '—')}</dd></div>
+          <div><dt>${t().date}</dt><dd>${esc(date)}</dd></div>
+          <div><dt>${t().location}</dt><dd>${esc(row.location || '—')}</dd></div>
+          <div><dt>${t().pn}</dt><dd>${esc(row.pn || '—')}</dd></div>
+          <div><dt>${t().description}</dt><dd>${esc(row.info || '—')}</dd></div>
         </dl>
       </article>`;
     }).join('');
   } catch (error) {
-    searchMessage.textContent = 'Ошибка поиска. Попробуйте ещё раз.';
+    searchMessage.textContent = t().searchError;
     console.error('Part search failed:', error);
   } finally {
     button.disabled = false;
@@ -165,7 +259,8 @@ client.auth.onAuthStateChange((_event, session) => {
   window.setTimeout(() => { void showApp(session); }, 0);
 });
 
+applyLanguage(language);
 client.auth.getSession().then(({ data, error }) => {
-  if (error) showGate('Не удалось проверить сессию. Обновите страницу.');
+  if (error) showGate(t().sessionError);
   else void showApp(data.session);
 });
