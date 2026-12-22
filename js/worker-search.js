@@ -1,4 +1,4 @@
-import { sb } from './js/core/supabase.js';
+import { sb } from './core/supabase.js';
 
 const client = sb();
 const gate = document.getElementById('gate');
