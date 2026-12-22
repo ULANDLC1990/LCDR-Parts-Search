@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1220">
-  <title>Поиск деталей · LCDR HUB</title>
+  <title>Пошук деталей · LCDR HUB</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; padding: 24px; color: #e5edf8; font: 15px Arial, sans-serif;
       background: radial-gradient(ellipse at top, #10243a 0%, #07111d 60%, #03070d 100%) fixed; }
     .shell { width: min(100%, 900px); margin: 0 auto; }
+    .language-switch { display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; }
+    .language-switch button { min-height:34px; padding:0 12px; border:1px solid #334155; background:#101927; color:#cbd5e1; }
+    .language-switch button.selected { background:#6045e8; border-color:#806bff; color:#fff; }
     header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
     h1 { margin:0; font-size:clamp(22px,4vw,32px); }
     .muted { color:#aab7c8; }
@@ -26,6 +29,7 @@
     button:hover { background:#765af6; }
     button:disabled { opacity:.65; cursor:wait; }
     .auth-card button { width:100%; margin-top:16px; }
+    .auth-modes button { margin-top:0; }
     .search-row { display:flex; gap:10px; }
     .search-row input { flex:1; min-width:0; }
     #searchMessage, #gateMessage { min-height:20px; margin:12px 0 0; color:#cbd5e1; }
@@ -50,37 +54,42 @@
 </head>
 <body>
   <main class="shell">
+    <div class="language-switch" role="group" aria-label="Мова / Język">
+      <button id="langUk" class="selected" type="button" aria-pressed="true">Українська</button>
+      <button id="langPl" type="button" aria-pressed="false">Polski</button>
+    </div>
+
     <section id="gate" class="card auth-card">
-      <h1>Поиск деталей</h1>
-      <p class="muted">Войдите под своей одобренной учётной записью LCDR HUB.</p>
+      <h1 data-i18n="title">Пошук деталей</h1>
+      <p class="muted" data-i18n="loginHint">Увійдіть за схваленим обліковим записом LCDR HUB.</p>
       <form id="loginForm">
         <div class="auth-modes">
-          <button id="loginMode" class="selected" type="button">Вход</button>
-          <button id="signupMode" type="button">Регистрация</button>
+          <button id="loginMode" class="selected" type="button" data-i18n="login">Вхід</button>
+          <button id="signupMode" type="button" data-i18n="register">Реєстрація</button>
         </div>
-        <label id="nameLabel" for="fullName" hidden>Имя</label>
+        <label id="nameLabel" for="fullName" data-i18n="name" hidden>Ім’я</label>
         <input id="fullName" type="text" autocomplete="name" maxlength="80" hidden>
-        <label for="email">Email</label>
+        <label for="email" data-i18n="email">Електронна пошта</label>
         <input id="email" type="email" autocomplete="username" required>
-        <label for="password">Пароль</label>
+        <label for="password" data-i18n="password">Пароль</label>
         <input id="password" type="password" autocomplete="current-password" minlength="8" required>
-        <button id="authSubmit" type="submit">Войти</button>
+        <button id="authSubmit" type="submit" data-i18n="login">Увійти</button>
       </form>
       <p id="gateMessage" role="status"></p>
     </section>
 
     <section id="app" hidden>
       <header>
-        <h1>Поиск деталей</h1>
+        <h1 data-i18n="title">Пошук деталей</h1>
         <span id="signedInAs" class="muted"></span>
-        <button id="logout" type="button">Выйти</button>
+        <button id="logout" type="button" data-i18n="logout">Вийти</button>
       </header>
       <section class="card">
         <form id="searchForm">
           <label for="panelPn">Panel_pn</label>
           <div class="search-row">
-            <input id="panelPn" type="search" autocomplete="off" placeholder="Введите или отсканируйте Panel_pn" required>
-            <button type="submit">Найти</button>
+            <input id="panelPn" type="search" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Введіть або відскануйте Panel_pn" required>
+            <button type="submit" data-i18n="find">Знайти</button>
           </div>
         </form>
         <p id="searchMessage" role="status"></p>
@@ -90,6 +99,6 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="js/worker-search.js?v=signupfix2"></script>
+  <script type="module" src="js/worker-search.js?v=languages-uk-pl-1"></script>
 </body>
 </html>
