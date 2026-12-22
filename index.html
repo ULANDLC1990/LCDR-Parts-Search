@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1220">
   <title>Поиск деталей · LCDR HUB</title>
-  <link rel="icon" type="image/png" >
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; padding: 24px; color: #e5edf8; font: 15px Arial, sans-serif;
@@ -17,6 +16,9 @@
     .card { padding:22px; border:1px solid #334155; border-radius:14px; background:#0b111bf2; box-shadow:0 12px 36px #0005; }
     .auth-card { width:min(100%,420px); margin:10vh auto 0; }
     .auth-card h1 { margin-bottom:18px; }
+    .auth-modes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px; }
+    .auth-modes button { margin:0; background:#334155; }
+    .auth-modes button.selected { background:#6045e8; }
     label { display:block; margin:12px 0 6px; color:#cbd5e1; font-size:13px; }
     input { width:100%; min-height:44px; padding:10px 12px; color:#f8fafc; background:#111827; border:1px solid #475569; border-radius:9px; font:inherit; }
     input:focus { outline:2px solid #6366f1; outline-offset:1px; }
@@ -52,11 +54,17 @@
       <h1>Поиск деталей</h1>
       <p class="muted">Войдите под своей одобренной учётной записью LCDR HUB.</p>
       <form id="loginForm">
+        <div class="auth-modes">
+          <button id="loginMode" class="selected" type="button">Вход</button>
+          <button id="signupMode" type="button">Регистрация</button>
+        </div>
+        <label id="nameLabel" for="fullName" hidden>Имя</label>
+        <input id="fullName" type="text" autocomplete="name" maxlength="80" hidden>
         <label for="email">Email</label>
         <input id="email" type="email" autocomplete="username" required>
         <label for="password">Пароль</label>
-        <input id="password" type="password" autocomplete="current-password" required>
-        <button type="submit">Войти</button>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+        <button id="authSubmit" type="submit">Войти</button>
       </form>
       <p id="gateMessage" role="status"></p>
     </section>
