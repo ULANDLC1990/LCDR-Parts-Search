@@ -35,6 +35,7 @@ const text = {
     rejected: 'Запит на доступ відхилено.',
     pending: 'Доступ буде відкрито після схвалення адміністратора.',
     signupError: 'Не вдалося створити обліковий запис. Перевірте дані й спробуйте ще раз.',
+    signupRateLimit: 'Supabase тимчасово обмежив відправлення листів реєстрації. Акаунт і заявка не створені. Спробуйте пізніше або попросіть адміністратора налаштувати SMTP.',
     signupSuccess: 'Обліковий запис створено. Запит надіслано адміністратору. Після схвалення увійдіть із цією поштою та паролем.',
     loginError: 'Не вдалося увійти. Перевірте пошту й пароль.',
     networkError: 'Немає зв’язку зі службою входу. Перевірте інтернет і спробуйте ще раз.',
@@ -66,6 +67,7 @@ const text = {
     rejected: 'Prośba o dostęp została odrzucona.',
     pending: 'Dostęp zostanie przyznany po zatwierdzeniu przez administratora.',
     signupError: 'Nie udało się utworzyć konta. Sprawdź dane i spróbuj ponownie.',
+    signupRateLimit: 'Supabase tymczasowo ograniczył wysyłanie e-maili rejestracyjnych. Konto i prośba nie zostały utworzone. Spróbuj później lub poproś administratora o skonfigurowanie SMTP.',
     signupSuccess: 'Konto utworzone. Prośba została wysłana do administratora. Po zatwierdzeniu zaloguj się tym adresem e-mail i hasłem.',
     loginError: 'Nie udało się zalogować. Sprawdź adres e-mail i hasło.',
     networkError: 'Brak połączenia z usługą logowania. Sprawdź internet i spróbuj ponownie.',
@@ -178,7 +180,10 @@ loginForm.addEventListener('submit', async (event) => {
       });
       document.getElementById('password').value = '';
       if (error) {
-        gateMessage.textContent = t().signupError;
+        const reason = String(error.code || '') + ' ' + String(error.message || '');
+        gateMessage.textContent = /over_email_send_rate_limit|email rate limit exceeded|rate limit/i.test(reason)
+          ? t().signupRateLimit
+          : t().signupError;
         return;
       }
       if (data.session) {
