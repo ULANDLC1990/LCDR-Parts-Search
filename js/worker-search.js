@@ -316,15 +316,25 @@ searchForm.addEventListener('submit', async (event) => {
       searchMessage.textContent = t().notFound;
       return;
     }
-    searchMessage.textContent = t().found + ' ' + data.length;
+    const normalizePartNumber = (value) => String(value || '').replace(/[\\s-]/g, '').toUpperCase();
+    const searchKey = normalizePartNumber(partNumber);
+    const isPnSearch = data.some((row) => normalizePartNumber(row.pn) === searchKey)
+      && !data.some((row) => normalizePartNumber(row.panel_pn) === searchKey);
+    const displayRows = isPnSearch
+      ? [...new Map(data.map((row) => [
+          [row.pn, row.data, row.location, row.info].map((value) => String(value || '').trim().toUpperCase()).join('|'),
+          row
+        ])).values()]
+      : data;
+    searchMessage.textContent = t().found + ' ' + displayRows.length;
     const dateLocale = language === 'uk' ? 'uk-UA' : 'pl-PL';
-    results.innerHTML = data.map((row, index) => {
+    results.innerHTML = displayRows.map((row, index) => {
       const locationState = String(row.location || '').trim().toLowerCase() === 'brak' ? 'location-brak' : (String(row.location || '').trim() ? 'location-ok' : 'location-empty');
       const date = row.data
         ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
         : '—';
       return `<article class="result-card ${locationState}">
-        <h2>${esc(row.panel_pn || partNumber)}</h2>
+        ${isPnSearch ? '' : `<h2>${esc(row.panel_pn || partNumber)}</h2>`}
         <dl>
           <div><dt>${t().date}</dt><dd>${esc(date)}</dd></div>
           <div><dt>${t().location}</dt><dd>${esc(row.location || '—')}</dd></div>
@@ -344,7 +354,7 @@ searchForm.addEventListener('submit', async (event) => {
         reportButton.textContent = t().reportSending;
         if (status) status.textContent = '';
         const { error: reportError } = await client.from('part_unavailable_reports').insert({
-          panel_pn: row.panel_pn || panelPn,
+          panel_pn: row.panel_pn || partNumber,
           pn_base_id: row.id,
           part_date: row.data,
           pn: row.pn,
