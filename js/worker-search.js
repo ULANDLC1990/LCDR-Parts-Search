@@ -272,7 +272,7 @@ searchForm.addEventListener('submit', async (event) => {
 
 
 function parsePhotoObject(name) {
-  const match = /^([A-Z]+)__([A-Za-z0-9_-]+?)(?:__(\\d+))?\\.jpg$/i.exec(String(name || ''));
+  const match = /^([A-Z]+)__([A-Za-z0-9_-]+?)(?:__(\d+))?\.jpg$/i.exec(String(name || ''));
   if (!match) return null;
   return { serial: match[2].toUpperCase(), index: match[3] ? Number(match[3]) : 1 };
 }
