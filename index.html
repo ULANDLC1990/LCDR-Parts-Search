@@ -36,6 +36,11 @@
     #results { display:grid; gap:12px; margin-top:16px; }
     .result-card { padding:18px; border:1px solid #263548; border-radius:12px; background:#101927; }
     .result-card h2 { margin:0 0 12px; color:#f8fafc; font-size:18px; overflow-wrap:anywhere; }
+    .photo-card { margin-top:16px; }
+    .photo-card h2 { margin:0 0 8px; color:#f8fafc; font-size:18px; }
+    .photo-result { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; padding:12px; border:1px solid #263548; border-radius:10px; background:#101927; }
+    .photo-result strong { overflow-wrap:anywhere; }
+    @media(max-width:560px) { .photo-result { align-items:stretch; flex-direction:column; } }
     dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
     dl div { min-width:0; padding:10px; border-radius:8px; background:#0b1220; }
     dt { margin-bottom:5px; color:#91a4bc; font-size:12px; }
@@ -94,6 +99,18 @@
         </form>
         <p id="searchMessage" role="status"></p>
         <div id="results"></div>
+      </section>
+      <section class="card photo-card">
+        <h2 data-i18n="photoTitle">Фото за серійним номером</h2>
+        <form id="photoSearchForm">
+          <label for="photoSerial" data-i18n="photoSerial">Серійний номер</label>
+          <div class="search-row">
+            <input id="photoSerial" type="search" autocomplete="off" data-i18n-placeholder="photoPlaceholder" placeholder="Введіть або відскануйте серійний номер" required>
+            <button type="submit" data-i18n="photoFind">Знайти фото</button>
+          </div>
+        </form>
+        <p id="photoMessage" role="status"></p>
+        <div id="photoResults"></div>
       </section>
     </section>
   </main>
