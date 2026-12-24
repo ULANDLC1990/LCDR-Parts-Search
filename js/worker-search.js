@@ -35,7 +35,7 @@ const text = {
     login: 'Вхід',
     register: 'Реєстрація',
     name: 'Ім’я',
-    email: 'Електронна пошта',
+    email: 'Електронна пошта @tpv-tech.com',
     password: 'Пароль',
     createAccount: 'Створити обліковий запис',
     logout: 'Вийти',
