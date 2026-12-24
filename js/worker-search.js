@@ -69,7 +69,7 @@ const text = {
     login: 'Logowanie',
     register: 'Rejestracja',
     name: 'Imię',
-    email: 'Adres e-mail',
+    email: 'Adres e-mail @tpv-tech.com',
     password: 'Hasło',
     createAccount: 'Utwórz konto',
     logout: 'Wyloguj',
