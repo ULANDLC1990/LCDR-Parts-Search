@@ -22,6 +22,8 @@ const photoCard = document.getElementById('photoCard');
 const PHOTO_BUCKET = 'photos';
 let authMode = 'login';
 let canDownloadPhotos = false;
+let currentAccessEmail = '';
+let photoAccessPollRunning = false;
 let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
 
 const text = {
@@ -141,6 +143,11 @@ loginModeButton.addEventListener('click', () => setAuthMode('login'));
 signupModeButton.addEventListener('click', () => setAuthMode('signup'));
 
 function showGate(message = '') {
+  currentAccessEmail = '';
+  canDownloadPhotos = false;
+  photoCard.hidden = true;
+  photoResults.replaceChildren();
+  photoMessage.textContent = '';
   gate.hidden = false;
   app.hidden = true;
   gateMessage.textContent = message;
@@ -167,6 +174,7 @@ async function showApp(session) {
     showGate(data?.status === 'rejected' ? t().rejected : t().pending);
     return;
   }
+  currentAccessEmail = email;
   canDownloadPhotos = data.can_download_photos !== false;
   photoCard.hidden = !canDownloadPhotos;
   if (!canDownloadPhotos) { photoResults.replaceChildren(); photoMessage.textContent = ''; }
@@ -174,6 +182,30 @@ async function showApp(session) {
   app.hidden = false;
   document.getElementById('signedInAs').textContent = email;
   searchInput.focus();
+}
+
+
+async function refreshPhotoAccess() {
+  if (photoAccessPollRunning || app.hidden || !currentAccessEmail) return;
+  photoAccessPollRunning = true;
+  try {
+    const { data, error } = await client.from('app_access')
+      .select('enabled,status,can_download_photos')
+      .eq('email', currentAccessEmail)
+      .maybeSingle();
+    if (error || !data || !data.enabled || data.status !== 'approved') return;
+    const allowed = data.can_download_photos !== false;
+    if (allowed === canDownloadPhotos) return;
+    canDownloadPhotos = allowed;
+    photoCard.hidden = !allowed;
+    photoResults.replaceChildren();
+    photoMessage.textContent = '';
+    if (!allowed) photoSerialInput.value = '';
+  } catch (error) {
+    console.warn('Photo access refresh failed:', error);
+  } finally {
+    photoAccessPollRunning = false;
+  }
 }
 
 loginForm.addEventListener('submit', async (event) => {
@@ -365,6 +397,7 @@ client.auth.onAuthStateChange((_event, session) => {
 });
 
 applyLanguage(language);
+window.setInterval(() => { void refreshPhotoAccess(); }, 2000);
 client.auth.getSession().then(({ data, error }) => {
   if (error) showGate(t().sessionError);
   else void showApp(data.session);
