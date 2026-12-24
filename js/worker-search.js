@@ -314,7 +314,7 @@ searchForm.addEventListener('submit', async (event) => {
       const date = row.data
         ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
         : '—';
-      return `<article class="result-card">
+      return `<article class="result-card ${locationState}">
         <h2>${esc(row.panel_pn || panelPn)}</h2>
         <dl>
           <div><dt>${t().date}</dt><dd>${esc(date)}</dd></div>
