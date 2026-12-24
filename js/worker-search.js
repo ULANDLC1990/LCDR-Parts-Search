@@ -25,7 +25,7 @@ let canDownloadPhotos = false;
 let currentAccessEmail = '';
 let photoAccessPollRunning = false;
 let pnBaseChannel = null;
-let watchedPanelPn = '';
+let watchedPartNumber = '';
 let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
 
 const text = {
@@ -39,7 +39,8 @@ const text = {
     password: 'Пароль',
     createAccount: 'Створити обліковий запис',
     logout: 'Вийти',
-    searchPlaceholder: 'Введіть або відскануйте Panel_pn',
+    searchLabel: 'PN або Panel_pn',
+    searchPlaceholder: 'Введіть або відскануйте PN чи Panel_pn',
     find: 'Знайти',
     checkingAccess: 'Перевіряємо доступ…',
     accessCheckError: 'Не вдалося перевірити доступ. Спробуйте увійти ще раз.',
@@ -51,7 +52,7 @@ const text = {
     loginError: 'Не вдалося увійти. Перевірте пошту й пароль.',
     networkError: 'Немає зв’язку зі службою входу. Перевірте інтернет і спробуйте ще раз.',
     sessionError: 'Не вдалося перевірити сеанс. Оновіть сторінку.',
-    enterPanel: 'Введіть Panel_pn.',
+    enterPanel: 'Введіть PN або Panel_pn.',
     searching: 'Шукаємо…',
     notFound: 'Збігів не знайдено.',
     found: 'Знайдено записів:',
@@ -72,7 +73,8 @@ const text = {
     password: 'Hasło',
     createAccount: 'Utwórz konto',
     logout: 'Wyloguj',
-    searchPlaceholder: 'Wpisz lub zeskanuj Panel_pn',
+    searchLabel: 'PN lub Panel_pn',
+    searchPlaceholder: 'Wpisz lub zeskanuj PN lub Panel_pn',
     find: 'Szukaj',
     checkingAccess: 'Sprawdzamy dostęp…',
     accessCheckError: 'Nie udało się sprawdzić dostępu. Zaloguj się ponownie.',
@@ -84,7 +86,7 @@ const text = {
     loginError: 'Nie udało się zalogować. Sprawdź adres e-mail i hasło.',
     networkError: 'Brak połączenia z usługą logowania. Sprawdź internet i spróbuj ponownie.',
     sessionError: 'Nie udało się sprawdzić sesji. Odśwież stronę.',
-    enterPanel: 'Wpisz Panel_pn.',
+    enterPanel: 'Wpisz PN lub Panel_pn.',
     searching: 'Szukamy…',
     notFound: 'Nie znaleziono pasujących wyników.',
     found: 'Znalezione wpisy:',
@@ -265,28 +267,35 @@ document.getElementById('logout').addEventListener('click', async () => {
   showGate();
 });
 
-function watchPanelPn(panelPn) {
-  if (watchedPanelPn === panelPn && pnBaseChannel) return;
+function watchPanelPn(partNumber) {
+  if (watchedPartNumber === partNumber && pnBaseChannel) return;
   if (pnBaseChannel) void client.removeChannel(pnBaseChannel);
-  watchedPanelPn = panelPn;
+  watchedPartNumber = partNumber;
+  const refreshIfMatched = () => {
+    if (searchInput.value.trim().toUpperCase() === partNumber) {
+      window.setTimeout(() => searchForm.requestSubmit(), 0);
+    }
+  };
   pnBaseChannel = client.channel('worker-pn-base-' + Date.now())
     .on('postgres_changes', {
       event: 'UPDATE',
       schema: 'public',
       table: 'pn_base',
-      filter: 'panel_pn=eq.' + panelPn
-    }, () => {
-      if (searchInput.value.trim().toUpperCase() === panelPn) {
-        window.setTimeout(() => searchForm.requestSubmit(), 0);
-      }
-    })
+      filter: 'panel_pn=eq.' + partNumber
+    }, refreshIfMatched)
+    .on('postgres_changes', {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'pn_base',
+      filter: 'pn=eq.' + partNumber
+    }, refreshIfMatched)
     .subscribe();
 }
 
 searchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const panelPn = searchInput.value.trim().toUpperCase();
-  if (!panelPn) {
+  const partNumber = searchInput.value.trim().toUpperCase();
+  if (!partNumber) {
     searchMessage.textContent = t().enterPanel;
     results.replaceChildren();
     return;
@@ -296,10 +305,10 @@ searchForm.addEventListener('submit', async (event) => {
   searchMessage.textContent = t().searching;
   results.replaceChildren();
   try {
-    watchPanelPn(panelPn);
+    watchPanelPn(partNumber);
     const { data, error } = await client.from('pn_base')
       .select('id,panel_pn,data,pn,location,info')
-      .eq('panel_pn', panelPn)
+      .or('panel_pn.ilike.' + partNumber + ',pn.ilike.' + partNumber)
       .order('data', { ascending: false })
       .order('id', { ascending: false });
     if (error) throw error;
@@ -315,7 +324,7 @@ searchForm.addEventListener('submit', async (event) => {
         ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
         : '—';
       return `<article class="result-card ${locationState}">
-        <h2>${esc(row.panel_pn || panelPn)}</h2>
+        <h2>${esc(row.panel_pn || partNumber)}</h2>
         <dl>
           <div><dt>${t().date}</dt><dd>${esc(date)}</dd></div>
           <div><dt>${t().location}</dt><dd>${esc(row.location || '—')}</dd></div>
