@@ -58,7 +58,7 @@ const text = {
     location: 'Локація',
     pn: 'PN',
     description: 'Опис',
-    photoTitle: 'Фото за серійним номером', photoSerial: 'Серійний номер', photoPlaceholder: 'Введіть або відскануйте серійний номер', photoFind: 'Знайти фото', photoSearching: 'Шукаємо фото…', photoNotFound: 'Фото для цього номера немає.', photoFound: 'Знайдено фото:', photoDownload: 'Завантажити й видалити', photoDownloading: 'Завантажуємо фото…', photoDownloaded: 'Фото завантажено та видалено зі сховища.', photoDownloadError: 'Не вдалося завантажити фото.', photoDeleteError: 'Фото завантажено, але не вдалося видалити його зі сховища. Повідомте адміністратора.', photoSearchError: 'Не вдалося знайти фото. Спробуйте ще раз.', photoNoAccess: 'Пошук фото для цього облікового запису вимкнений.'
+    photoTitle: 'Фото за серійним номером', photoSerial: 'Серійний номер', photoPlaceholder: 'Введіть або відскануйте серійний номер', photoFind: 'Знайти фото', photoSearching: 'Шукаємо фото…', photoNotFound: 'Фото для цього номера немає.', photoFound: 'Знайдено фото:', photoDownload: 'Завантажити й видалити', photoDownloading: 'Завантажуємо фото…', photoDownloaded: 'Фото завантажено та видалено зі сховища.', photoDownloadError: 'Не вдалося завантажити фото.', photoDeleteError: 'Фото завантажено, але не вдалося видалити його зі сховища. Повідомте адміністратора.', photoSearchError: 'Не вдалося знайти фото. Спробуйте ще раз.', photoNoAccess: 'Пошук фото для цього облікового запису вимкнений.', reportUnavailable: 'Повідомити: деталі немає', reportSending: 'Надсилаємо повідомлення…', reportSent: 'Повідомлення надіслано адміністратору.', reportError: 'Не вдалося надіслати повідомлення. Спробуйте ще раз.'
   },
   pl: {
     title: 'Wyszukiwanie części',
@@ -91,7 +91,7 @@ const text = {
     location: 'Lokalizacja',
     pn: 'PN',
     description: 'Opis',
-    photoTitle: 'Zdjęcia według numeru seryjnego', photoSerial: 'Numer seryjny', photoPlaceholder: 'Wpisz lub zeskanuj numer seryjny', photoFind: 'Znajdź zdjęcia', photoSearching: 'Szukamy zdjęć…', photoNotFound: 'Brak zdjęć dla tego numeru.', photoFound: 'Znalezione zdjęcia:', photoDownload: 'Pobierz i usuń', photoDownloading: 'Pobieranie zdjęcia…', photoDownloaded: 'Zdjęcie pobrano i usunięto z magazynu.', photoDownloadError: 'Nie udało się pobrać zdjęcia.', photoDeleteError: 'Zdjęcie pobrano, ale nie udało się usunąć go z magazynu. Powiadom administratora.', photoSearchError: 'Nie udało się wyszukać zdjęć. Spróbuj ponownie.', photoNoAccess: 'Wyszukiwanie zdjęć jest wyłączone dla tego konta.'
+    photoTitle: 'Zdjęcia według numeru seryjnego', photoSerial: 'Numer seryjny', photoPlaceholder: 'Wpisz lub zeskanuj numer seryjny', photoFind: 'Znajdź zdjęcia', photoSearching: 'Szukamy zdjęć…', photoNotFound: 'Brak zdjęć dla tego numeru.', photoFound: 'Znalezione zdjęcia:', photoDownload: 'Pobierz i usuń', photoDownloading: 'Pobieranie zdjęcia…', photoDownloaded: 'Zdjęcie pobrano i usunięto z magazynu.', photoDownloadError: 'Nie udało się pobrać zdjęcia.', photoDeleteError: 'Zdjęcie pobrano, ale nie udało się usunąć go z magazynu. Powiadom administratora.', photoSearchError: 'Nie udało się wyszukać zdjęć. Spróbuj ponownie.', photoNoAccess: 'Wyszukiwanie zdjęć jest wyłączone dla tego konta.', reportUnavailable: 'Zgłoś: brak części', reportSending: 'Wysyłamy zgłoszenie…', reportSent: 'Zgłoszenie wysłano do administratora.', reportError: 'Nie udało się wysłać zgłoszenia. Spróbuj ponownie.'
   }
 };
 
@@ -287,7 +287,7 @@ searchForm.addEventListener('submit', async (event) => {
     }
     searchMessage.textContent = t().found + ' ' + data.length;
     const dateLocale = language === 'uk' ? 'uk-UA' : 'pl-PL';
-    results.innerHTML = data.map((row) => {
+    results.innerHTML = data.map((row, index) => {
       const date = row.data
         ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
         : '—';
@@ -299,8 +299,37 @@ searchForm.addEventListener('submit', async (event) => {
           <div><dt>${t().pn}</dt><dd>${esc(row.pn || '—')}</dd></div>
           <div><dt>${t().description}</dt><dd>${esc(row.info || '—')}</dd></div>
         </dl>
+        <button type="button" class="report-part" data-report-index="${index}">${t().reportUnavailable}</button>
+        <p class="report-status" role="status"></p>
       </article>`;
     }).join('');
+    results.querySelectorAll('.report-part').forEach((reportButton) => {
+      reportButton.addEventListener('click', async () => {
+        if (reportButton.disabled) return;
+        const row = data[Number(reportButton.dataset.reportIndex)];
+        const status = reportButton.closest('.result-card')?.querySelector('.report-status');
+        reportButton.disabled = true;
+        reportButton.textContent = t().reportSending;
+        if (status) status.textContent = '';
+        const { error: reportError } = await client.from('part_unavailable_reports').insert({
+          panel_pn: row.panel_pn || panelPn,
+          pn_base_id: row.id,
+          part_date: row.data,
+          pn: row.pn,
+          location: row.location,
+          info: row.info
+        });
+        if (reportError) {
+          reportButton.disabled = false;
+          reportButton.textContent = t().reportUnavailable;
+          if (status) status.textContent = t().reportError;
+          console.error('Part unavailable report failed:', reportError);
+          return;
+        }
+        reportButton.textContent = t().reportSent;
+        if (status) status.textContent = t().reportSent;
+      });
+    });
   } catch (error) {
     searchMessage.textContent = t().searchError;
     console.error('Part search failed:', error);
