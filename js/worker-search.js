@@ -14,6 +14,11 @@ const searchForm = document.getElementById('searchForm');
 const searchInput = document.getElementById('panelPn');
 const searchMessage = document.getElementById('searchMessage');
 const results = document.getElementById('results');
+const photoSearchForm = document.getElementById('photoSearchForm');
+const photoSerialInput = document.getElementById('photoSerial');
+const photoMessage = document.getElementById('photoMessage');
+const photoResults = document.getElementById('photoResults');
+const PHOTO_BUCKET = 'photos';
 let authMode = 'login';
 let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
 
@@ -48,7 +53,8 @@ const text = {
     date: 'Дата',
     location: 'Локація',
     pn: 'PN',
-    description: 'Опис'
+    description: 'Опис',
+    photoTitle: 'Фото за серійним номером', photoSerial: 'Серійний номер', photoPlaceholder: 'Введіть або відскануйте серійний номер', photoFind: 'Знайти фото', photoSearching: 'Шукаємо фото…', photoNotFound: 'Фото для цього номера немає.', photoFound: 'Знайдено фото:', photoDownload: 'Завантажити й видалити', photoDownloading: 'Завантажуємо фото…', photoDownloaded: 'Фото завантажено та видалено зі сховища.', photoDownloadError: 'Не вдалося завантажити фото.', photoDeleteError: 'Фото завантажено, але не вдалося видалити його зі сховища. Повідомте адміністратора.', photoSearchError: 'Не вдалося знайти фото. Спробуйте ще раз.'
   },
   pl: {
     title: 'Wyszukiwanie części',
@@ -80,7 +86,8 @@ const text = {
     date: 'Data',
     location: 'Lokalizacja',
     pn: 'PN',
-    description: 'Opis'
+    description: 'Opis',
+    photoTitle: 'Zdjęcia według numeru seryjnego', photoSerial: 'Numer seryjny', photoPlaceholder: 'Wpisz lub zeskanuj numer seryjny', photoFind: 'Znajdź zdjęcia', photoSearching: 'Szukamy zdjęć…', photoNotFound: 'Brak zdjęć dla tego numeru.', photoFound: 'Znalezione zdjęcia:', photoDownload: 'Pobierz i usuń', photoDownloading: 'Pobieranie zdjęcia…', photoDownloaded: 'Zdjęcie pobrano i usunięto z magazynu.', photoDownloadError: 'Nie udało się pobrać zdjęcia.', photoDeleteError: 'Zdjęcie pobrano, ale nie udało się usunąć go z magazynu. Powiadom administratora.', photoSearchError: 'Nie udało się wyszukać zdjęć. Spróbuj ponownie.'
   }
 };
 
@@ -110,6 +117,7 @@ function applyLanguage(nextLanguage) {
   authSubmit.textContent = authMode === 'signup' ? t().createAccount : t().login;
   gateMessage.textContent = '';
   searchMessage.textContent = '';
+  photoMessage.textContent = '';
 }
 
 document.getElementById('langUk').addEventListener('click', () => applyLanguage('uk'));
@@ -210,6 +218,8 @@ loginForm.addEventListener('submit', async (event) => {
 document.getElementById('logout').addEventListener('click', async () => {
   await client.auth.signOut();
   results.replaceChildren();
+  photoResults.replaceChildren();
+  photoMessage.textContent = '';
   showGate();
 });
 
@@ -255,6 +265,89 @@ searchForm.addEventListener('submit', async (event) => {
   } catch (error) {
     searchMessage.textContent = t().searchError;
     console.error('Part search failed:', error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+
+function parsePhotoObject(name) {
+  const match = /^([A-Z]+)__([A-Za-z0-9_-]+?)(?:__(\\d+))?\\.jpg$/i.exec(String(name || ''));
+  if (!match) return null;
+  return { serial: match[2].toUpperCase(), index: match[3] ? Number(match[3]) : 1 };
+}
+
+async function listPhotoObjects() {
+  const bucket = client.storage.from(PHOTO_BUCKET);
+  const files = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await bucket.list('', { limit: 1000, offset });
+    if (error) throw error;
+    const page = data || [];
+    files.push(...page.filter((item) => item?.name));
+    if (page.length < 1000) break;
+    offset += page.length;
+  }
+  return files;
+}
+
+photoSearchForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const serial = photoSerialInput.value.trim().toUpperCase();
+  photoResults.replaceChildren();
+  if (!serial) { photoMessage.textContent = t().photoSerial; return; }
+  const button = photoSearchForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  photoMessage.textContent = t().photoSearching;
+  try {
+    const files = await listPhotoObjects();
+    const matches = files.map((file) => ({ file, parsed: parsePhotoObject(file.name) }))
+      .filter((item) => item.parsed?.serial === serial)
+      .sort((a, b) => a.parsed.index - b.parsed.index);
+    if (!matches.length) { photoMessage.textContent = t().photoNotFound; return; }
+    photoMessage.textContent = t().photoFound + ' ' + matches.length;
+    for (const item of matches) {
+      const row = document.createElement('article');
+      row.className = 'photo-result';
+      const label = document.createElement('strong');
+      label.textContent = `${serial}_${item.parsed.index}.jpg`;
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.textContent = t().photoDownload;
+      download.addEventListener('click', async () => {
+        download.disabled = true;
+        photoMessage.textContent = t().photoDownloading;
+        const { data, error } = await client.storage.from(PHOTO_BUCKET).download(item.file.name);
+        if (error || !data) {
+          download.disabled = false;
+          photoMessage.textContent = t().photoDownloadError;
+          return;
+        }
+        const url = URL.createObjectURL(data);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = label.textContent;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        const { data: removed, error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([item.file.name]);
+        if (removeError || !removed?.length) {
+          download.disabled = false;
+          photoMessage.textContent = t().photoDeleteError;
+          return;
+        }
+        row.remove();
+        photoMessage.textContent = t().photoDownloaded;
+        if (!photoResults.querySelector('.photo-result')) photoMessage.textContent = t().photoDownloaded;
+      });
+      row.append(label, download);
+      photoResults.append(row);
+    }
+  } catch (error) {
+    console.error('Photo search failed:', error);
+    photoMessage.textContent = t().photoSearchError;
   } finally {
     button.disabled = false;
   }
