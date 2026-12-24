@@ -340,7 +340,6 @@ photoSearchForm.addEventListener('submit', async (event) => {
           photoMessage.textContent = fileDelivered ? t().photoDeleteError : t().photoDownloadError;
         }
       });
-;
       row.append(label, download);
       photoResults.append(row);
     }
