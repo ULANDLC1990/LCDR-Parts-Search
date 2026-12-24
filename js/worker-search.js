@@ -18,8 +18,10 @@ const photoSearchForm = document.getElementById('photoSearchForm');
 const photoSerialInput = document.getElementById('photoSerial');
 const photoMessage = document.getElementById('photoMessage');
 const photoResults = document.getElementById('photoResults');
+const photoCard = document.getElementById('photoCard');
 const PHOTO_BUCKET = 'photos';
 let authMode = 'login';
+let canDownloadPhotos = false;
 let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
 
 const text = {
@@ -54,7 +56,7 @@ const text = {
     location: 'Локація',
     pn: 'PN',
     description: 'Опис',
-    photoTitle: 'Фото за серійним номером', photoSerial: 'Серійний номер', photoPlaceholder: 'Введіть або відскануйте серійний номер', photoFind: 'Знайти фото', photoSearching: 'Шукаємо фото…', photoNotFound: 'Фото для цього номера немає.', photoFound: 'Знайдено фото:', photoDownload: 'Завантажити й видалити', photoDownloading: 'Завантажуємо фото…', photoDownloaded: 'Фото завантажено та видалено зі сховища.', photoDownloadError: 'Не вдалося завантажити фото.', photoDeleteError: 'Фото завантажено, але не вдалося видалити його зі сховища. Повідомте адміністратора.', photoSearchError: 'Не вдалося знайти фото. Спробуйте ще раз.'
+    photoTitle: 'Фото за серійним номером', photoSerial: 'Серійний номер', photoPlaceholder: 'Введіть або відскануйте серійний номер', photoFind: 'Знайти фото', photoSearching: 'Шукаємо фото…', photoNotFound: 'Фото для цього номера немає.', photoFound: 'Знайдено фото:', photoDownload: 'Завантажити й видалити', photoDownloading: 'Завантажуємо фото…', photoDownloaded: 'Фото завантажено та видалено зі сховища.', photoDownloadError: 'Не вдалося завантажити фото.', photoDeleteError: 'Фото завантажено, але не вдалося видалити його зі сховища. Повідомте адміністратора.', photoSearchError: 'Не вдалося знайти фото. Спробуйте ще раз.', photoNoAccess: 'Пошук фото для цього облікового запису вимкнений.'
   },
   pl: {
     title: 'Wyszukiwanie części',
@@ -87,7 +89,7 @@ const text = {
     location: 'Lokalizacja',
     pn: 'PN',
     description: 'Opis',
-    photoTitle: 'Zdjęcia według numeru seryjnego', photoSerial: 'Numer seryjny', photoPlaceholder: 'Wpisz lub zeskanuj numer seryjny', photoFind: 'Znajdź zdjęcia', photoSearching: 'Szukamy zdjęć…', photoNotFound: 'Brak zdjęć dla tego numeru.', photoFound: 'Znalezione zdjęcia:', photoDownload: 'Pobierz i usuń', photoDownloading: 'Pobieranie zdjęcia…', photoDownloaded: 'Zdjęcie pobrano i usunięto z magazynu.', photoDownloadError: 'Nie udało się pobrać zdjęcia.', photoDeleteError: 'Zdjęcie pobrano, ale nie udało się usunąć go z magazynu. Powiadom administratora.', photoSearchError: 'Nie udało się wyszukać zdjęć. Spróbuj ponownie.'
+    photoTitle: 'Zdjęcia według numeru seryjnego', photoSerial: 'Numer seryjny', photoPlaceholder: 'Wpisz lub zeskanuj numer seryjny', photoFind: 'Znajdź zdjęcia', photoSearching: 'Szukamy zdjęć…', photoNotFound: 'Brak zdjęć dla tego numeru.', photoFound: 'Znalezione zdjęcia:', photoDownload: 'Pobierz i usuń', photoDownloading: 'Pobieranie zdjęcia…', photoDownloaded: 'Zdjęcie pobrano i usunięto z magazynu.', photoDownloadError: 'Nie udało się pobrać zdjęcia.', photoDeleteError: 'Zdjęcie pobrano, ale nie udało się usunąć go z magazynu. Powiadom administratora.', photoSearchError: 'Nie udało się wyszukać zdjęć. Spróbuj ponownie.', photoNoAccess: 'Wyszukiwanie zdjęć jest wyłączone dla tego konta.'
   }
 };
 
@@ -152,7 +154,7 @@ async function showApp(session) {
   gateMessage.textContent = t().checkingAccess;
   const email = String(session.user?.email || '').trim().toLowerCase();
   const { data, error } = await client.from('app_access')
-    .select('enabled,status')
+    .select('enabled,status,can_download_photos')
     .eq('email', email)
     .maybeSingle();
   if (error) {
@@ -165,6 +167,9 @@ async function showApp(session) {
     showGate(data?.status === 'rejected' ? t().rejected : t().pending);
     return;
   }
+  canDownloadPhotos = data.can_download_photos !== false;
+  photoCard.hidden = !canDownloadPhotos;
+  if (!canDownloadPhotos) { photoResults.replaceChildren(); photoMessage.textContent = ''; }
   gate.hidden = true;
   app.hidden = false;
   document.getElementById('signedInAs').textContent = email;
@@ -220,6 +225,8 @@ document.getElementById('logout').addEventListener('click', async () => {
   results.replaceChildren();
   photoResults.replaceChildren();
   photoMessage.textContent = '';
+  canDownloadPhotos = false;
+  photoCard.hidden = true;
   showGate();
 });
 
@@ -294,6 +301,7 @@ async function listPhotoObjects() {
 
 photoSearchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (!canDownloadPhotos) { photoMessage.textContent = t().photoNoAccess; return; }
   const serial = photoSerialInput.value.trim().toUpperCase();
   photoResults.replaceChildren();
   if (!serial) { photoMessage.textContent = t().photoSerial; return; }
@@ -316,6 +324,7 @@ photoSearchForm.addEventListener('submit', async (event) => {
       download.type = 'button';
       download.textContent = t().photoDownload;
       download.addEventListener('click', async () => {
+        if (!canDownloadPhotos) { photoMessage.textContent = t().photoNoAccess; return; }
         download.disabled = true;
         photoMessage.textContent = t().photoDownloading;
         let fileDelivered = false;
