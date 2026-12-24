@@ -318,30 +318,29 @@ photoSearchForm.addEventListener('submit', async (event) => {
       download.addEventListener('click', async () => {
         download.disabled = true;
         photoMessage.textContent = t().photoDownloading;
-        const { data, error } = await client.storage.from(PHOTO_BUCKET).download(item.file.name);
-        if (error || !data) {
+        let fileDelivered = false;
+        try {
+          const { data, error } = await client.storage.from(PHOTO_BUCKET).download(item.file.name);
+          if (error || !data) throw new Error('download');
+          const url = URL.createObjectURL(data);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = label.textContent;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          fileDelivered = true;
+          window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+          const { data: removed, error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([item.file.name]);
+          if (removeError || !removed?.length) throw new Error('delete');
+          row.remove();
+          photoMessage.textContent = t().photoDownloaded;
+        } catch (error) {
           download.disabled = false;
-          photoMessage.textContent = t().photoDownloadError;
-          return;
+          photoMessage.textContent = fileDelivered ? t().photoDeleteError : t().photoDownloadError;
         }
-        const url = URL.createObjectURL(data);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = label.textContent;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-        const { data: removed, error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([item.file.name]);
-        if (removeError || !removed?.length) {
-          download.disabled = false;
-          photoMessage.textContent = t().photoDeleteError;
-          return;
-        }
-        row.remove();
-        photoMessage.textContent = t().photoDownloaded;
-        if (!photoResults.querySelector('.photo-result')) photoMessage.textContent = t().photoDownloaded;
       });
+;
       row.append(label, download);
       photoResults.append(row);
     }
