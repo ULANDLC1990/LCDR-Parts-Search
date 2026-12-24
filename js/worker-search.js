@@ -24,6 +24,8 @@ let authMode = 'login';
 let canDownloadPhotos = false;
 let currentAccessEmail = '';
 let photoAccessPollRunning = false;
+let pnBaseChannel = null;
+let watchedPanelPn = '';
 let language = localStorage.getItem('lcdr-search-language') === 'pl' ? 'pl' : 'uk';
 
 const text = {
@@ -253,6 +255,7 @@ loginForm.addEventListener('submit', async (event) => {
 });
 
 document.getElementById('logout').addEventListener('click', async () => {
+  if (pnBaseChannel) { void client.removeChannel(pnBaseChannel); pnBaseChannel = null; watchedPanelPn = ''; }
   await client.auth.signOut();
   results.replaceChildren();
   photoResults.replaceChildren();
@@ -261,6 +264,24 @@ document.getElementById('logout').addEventListener('click', async () => {
   photoCard.hidden = true;
   showGate();
 });
+
+function watchPanelPn(panelPn) {
+  if (watchedPanelPn === panelPn && pnBaseChannel) return;
+  if (pnBaseChannel) void client.removeChannel(pnBaseChannel);
+  watchedPanelPn = panelPn;
+  pnBaseChannel = client.channel('worker-pn-base-' + Date.now())
+    .on('postgres_changes', {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'pn_base',
+      filter: 'panel_pn=eq.' + panelPn
+    }, () => {
+      if (searchInput.value.trim().toUpperCase() === panelPn) {
+        window.setTimeout(() => searchForm.requestSubmit(), 0);
+      }
+    })
+    .subscribe();
+}
 
 searchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -275,8 +296,9 @@ searchForm.addEventListener('submit', async (event) => {
   searchMessage.textContent = t().searching;
   results.replaceChildren();
   try {
+    watchPanelPn(panelPn);
     const { data, error } = await client.from('pn_base')
-      .select('panel_pn,data,pn,location,info')
+      .select('id,panel_pn,data,pn,location,info')
       .eq('panel_pn', panelPn)
       .order('data', { ascending: false })
       .order('id', { ascending: false });
@@ -288,6 +310,7 @@ searchForm.addEventListener('submit', async (event) => {
     searchMessage.textContent = t().found + ' ' + data.length;
     const dateLocale = language === 'uk' ? 'uk-UA' : 'pl-PL';
     results.innerHTML = data.map((row, index) => {
+      const locationState = String(row.location || '').trim().toLowerCase() === 'brak' ? 'location-brak' : (String(row.location || '').trim() ? 'location-ok' : 'location-empty');
       const date = row.data
         ? new Date(row.data + 'T00:00:00').toLocaleDateString(dateLocale)
         : '—';
@@ -326,7 +349,7 @@ searchForm.addEventListener('submit', async (event) => {
           console.error('Part unavailable report failed:', reportError);
           return;
         }
-        reportButton.textContent = t().reportSent;
+        reportButton.hidden = true;
         if (status) status.textContent = t().reportSent;
       });
     });
